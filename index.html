@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nguyễn Thế Hiển</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tile {
+            transition: transform 0.15s ease-in-out;
+            user-select: none;
+        }
+    </style>
+</head>
+    <body class="bg-gray-100 min-h-screen flex items-center justify-center p-4 font-sans">
+    <div class="bg-white p-8 rounded-lg shadow-lg w-full max-w-5xl">       
+        <div class="text-center mb-8 h-16 flex flex-col items-center justify-center">
+            <button id="startBtn"
+                class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-6 rounded transition duration-200">
+                Bắt đầu
+            </button>
+            <div id="winMessage"
+                class="text-red-600 font-bold text-xl mt-2 hidden uppercase tracking-widest">
+                You Win!
+            </div>
+        </div>
+        <div class="flex flex-col md:flex-row justify-center items-start gap-8 mb-8">
+            <div class="bg-gray-50 p-2 rounded-lg">
+                <div id="board" class="grid grid-cols-4 gap-2 w-[600px] h-[450px]"></div>
+            </div>
+            <div class="flex flex-col gap-6 w-48">
+                <div class="bg-green-100 text-center py-4 rounded-lg">
+                    <div class="text-green-800 font-semibold mb-1">Đồng Hồ</div>
+                    <div id="timerDisplay" class="text-2xl font-bold">00:00</div>
+                </div>
+            </div>
+        </div>
+        <div class="bg-gray-50 rounded-lg overflow-hidden border">
+            <div class="bg-gray-100 text-center font-semibold py-3 text-sm text-gray-700">
+                Lịch Sử Lượt Chơi
+            </div>
+            <table class="w-full text-sm text-left">
+                <thead class="bg-gray-200 text-gray-600 text-xs uppercase">
+                <tr>
+                    <th class="px-6 py-3 text-center w-16">#</th>
+                    <th class="px-6 py-3 text-center">Bước đi</th>
+                    <th class="px-6 py-3 text-center">Thời Gian</th>
+                </tr>
+                </thead>
+                <tbody id="historyBody" class="divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const ROWS = 3;
+        const COLS = 4;
+        const WIN_STATE = [1,2,3,4,5,6,7,8,9,10,11,0];
+        let currentState = [...WIN_STATE];
+        let isPlaying = false;
+        let timerInterval = null;
+        let secondsElapsed = 0;
+        let moveCount = 0;
+        let gameCount = 0;
+        const tileColors = {
+            1:'bg-green-100 text-green-500',
+            2:'bg-red-100 text-red-500',
+            3:'bg-blue-100 text-blue-500',
+            4:'bg-purple-100 text-purple-500',
+            5:'bg-yellow-100 text-yellow-500',
+            6:'bg-pink-100 text-pink-500',
+            7:'bg-indigo-100 text-indigo-500',
+            8:'bg-gray-100 text-gray-500',
+            9:'bg-emerald-100 text-emerald-500',
+            10:'bg-amber-100 text-amber-500',
+            11:'bg-lime-100 text-lime-500',
+            0:'bg-black text-black'
+        };
+
+        const boardEl = document.getElementById('board');
+        const startBtn = document.getElementById('startBtn');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const winMessage = document.getElementById('winMessage');
+        const historyBody = document.getElementById('historyBody');
+
+        function renderBoard() {
+            boardEl.innerHTML = '';
+            currentState.forEach(tileNumber => {
+                const tile = document.createElement('div');
+                tile.className =
+                    `tile flex items-center justify-center text-2xl font-bold rounded-lg ${tileColors[tileNumber]}`;
+                if (tileNumber !== 0) tile.innerText = tileNumber;
+                boardEl.appendChild(tile);
+            });
+        }
+
+        function updateTimerDisplay() {
+            const minutes = String(Math.floor(secondsElapsed / 60)).padStart(2,'0');
+            const seconds = String(secondsElapsed % 60).padStart(2,'0');
+            timerDisplay.innerText = `${minutes}:${seconds}`;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            secondsElapsed = 0;
+            updateTimerDisplay();
+            timerInterval = setInterval(() => {
+                secondsElapsed++;
+                updateTimerDisplay();
+            },1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+        }
+
+        function getEmptyIndex(){
+            return currentState.indexOf(0);
+        }
+
+        function moveBlackTile(direction){
+            if(!isPlaying) return;
+            const emptyIdx = getEmptyIndex();
+            const row = Math.floor(emptyIdx / COLS);
+            const col = emptyIdx % COLS;
+            let targetIdx = null;
+            switch(direction){
+                case 'up':
+                    if(row > 0) targetIdx = emptyIdx - COLS;
+                    break;
+                case 'down':
+                    if(row < ROWS - 1) targetIdx = emptyIdx + COLS;
+                    break;
+                case 'left':
+                    if(col > 0) targetIdx = emptyIdx - 1;
+                    break;
+                case 'right':
+                    if(col < COLS - 1) targetIdx = emptyIdx + 1;
+                    break;
+            }
+            if(targetIdx !== null){
+                [currentState[emptyIdx], currentState[targetIdx]] =
+                [currentState[targetIdx], currentState[emptyIdx]];
+                moveCount++;
+                renderBoard();
+                checkWin();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if(!isPlaying) return;
+            const key = e.key.toLowerCase();
+            if(['arrowup','w'].includes(key)){
+                e.preventDefault();
+                moveBlackTile('up');
+            }
+            if(['arrowdown','s'].includes(key)){
+                e.preventDefault();
+                moveBlackTile('down');
+            }
+            if(['arrowleft','a'].includes(key)){
+                e.preventDefault();
+                moveBlackTile('left');
+            }
+            if(['arrowright','d'].includes(key)){
+                e.preventDefault();
+                moveBlackTile('right');
+            }
+        });
+
+        function scrambleBoard(){
+            currentState = [...WIN_STATE];
+            let lastMove = '';
+            for(let i=0;i<100;i++){
+                const emptyIdx = currentState.indexOf(0);
+                const row = Math.floor(emptyIdx / COLS);
+                const col = emptyIdx % COLS;
+                const moves = [];
+                if(row > 0 && lastMove !== 'down') moves.push('up');
+                if(row < ROWS-1 && lastMove !== 'up') moves.push('down');
+                if(col > 0 && lastMove !== 'right') moves.push('left');
+                if(col < COLS-1 && lastMove !== 'left') moves.push('right');
+                const randomMove = moves[Math.floor(Math.random()*moves.length)];
+                moveBlackTileInternal(randomMove);
+                lastMove = randomMove;
+            }
+        }
+        function moveBlackTileInternal(direction){
+            const emptyIdx = currentState.indexOf(0);
+            let targetIdx;
+            if(direction==='up') targetIdx = emptyIdx - COLS;
+            if(direction==='down') targetIdx = emptyIdx + COLS;
+            if(direction==='left') targetIdx = emptyIdx - 1;
+            if(direction==='right') targetIdx = emptyIdx + 1;
+            [currentState[emptyIdx], currentState[targetIdx]] =
+            [currentState[targetIdx], currentState[emptyIdx]];
+        }
+
+        function checkWin(){
+            const isWin = currentState.every((v,i)=> v===WIN_STATE[i]);
+            if(isWin && isPlaying){
+                isPlaying = false;
+                stopTimer();
+                winMessage.classList.remove('hidden');
+                startBtn.innerText="Chơi lại";
+                startBtn.classList.remove('bg-red-500','hover:bg-red-600');
+                startBtn.classList.add('bg-green-500','hover:bg-green-600');
+                gameCount++;
+                const tr=document.createElement('tr');
+                tr.innerHTML=`
+                    <td class="px-6 py-4 text-center">${gameCount}</td>
+                    <td class="px-6 py-4 text-center">${moveCount}</td>
+                    <td class="px-6 py-4 text-center font-bold text-green-600">${timerDisplay.innerText}</td>
+                `;
+                historyBody.appendChild(tr);
+            }
+        }
+
+        startBtn.addEventListener('click',()=>{
+            if(isPlaying){
+                isPlaying=false;
+                stopTimer();
+                currentState=[...WIN_STATE];
+                renderBoard();
+                timerDisplay.innerText="00:00";
+                startBtn.innerText="Bắt đầu";
+                startBtn.classList.remove('bg-red-500','hover:bg-red-600');
+                startBtn.classList.add('bg-green-500','hover:bg-green-600');
+            }else{
+                winMessage.classList.add('hidden');
+                scrambleBoard();
+                renderBoard();
+                moveCount=0;
+                isPlaying=true;
+                startTimer();
+                startBtn.innerText="Kết thúc";
+                startBtn.classList.remove('bg-green-500','hover:bg-green-600');
+                startBtn.classList.add('bg-red-500','hover:bg-red-600');
+            }
+        });
+        renderBoard();
+    </script>
+</body>
+</html>
